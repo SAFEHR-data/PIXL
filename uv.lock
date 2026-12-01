@@ -2127,7 +2127,7 @@ dev = [
     { name = "pre-commit", specifier = "==4.5.1" },
     { name = "pytest", specifier = "==9.0.3" },
     { name = "pytest-asyncio", specifier = "==1.3.0" },
-    { name = "pytest-check", specifier = "==2.8.0" },
+    { name = "pytest-check", specifier = "==3.1.0" },
     { name = "pytest-cov", specifier = "==6.3.0" },
     { name = "pytest-mock", specifier = "==3.15.1" },
     { name = "pytest-pixl", editable = "pytest-pixl" },
@@ -2722,14 +2722,15 @@ wheels = [
 
 [[package]]
 name = "pytest-check"
-version = "2.8.0"
+version = "3.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "packaging" },
     { name = "pytest" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7e/22/d6d5e05a1a36bc723b687e624f6d50c9ec3ce7e0752857ec07f77c2da4d1/pytest_check-2.8.0.tar.gz", hash = "sha256:c42e08ddd41ad9c387bd16efa664ade5def4d7aa5c607b05ba9e25f5aaba70c2", size = 37723, upload-time = "2026-03-22T15:10:23.242Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ef/20/98d1f7e561a62ff5db56600bbf5036be0d493942d1fbe799a3398923eb7b/pytest_check-3.1.0.tar.gz", hash = "sha256:fa984e984a894bbfb610f2e27a2a42ccc049beafd5bde1e693dbe74daf4fbfd1", size = 51134, upload-time = "2026-11-18T05:00:48.861Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f0/a7/cc6712a6b214fe117a2232182113d0e4deeb2b1fba22f80197b483525a0c/pytest_check-2.8.0-py3-none-any.whl", hash = "sha256:671d94f857cebb4a4195baaf064ad77e3af8c37d0428dabdcfc3dcc992761634", size = 20124, upload-time = "2026-03-22T15:10:22.171Z" },
+    { url = "https://files.pythonhosted.org/packages/f0/e0/380f597aff49b86d16aa35a9c5a8dc2503ffd9c5e426e235940ad7081b58/pytest_check-3.1.0-py3-none-any.whl", hash = "sha256:d99d6978879a3fee2983a11d3663a7b8a0559db09c834677e68642659e0b0960", size = 24064, upload-time = "2026-11-18T05:00:47.643Z" },
 ]
 
 [[package]]
