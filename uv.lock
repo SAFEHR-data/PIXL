@@ -2080,6 +2080,7 @@ version = "0.3.0rc0"
 source = { editable = "." }
 dependencies = [
     { name = "core" },
+    { name = "cryptography" },
     { name = "hasher" },
     { name = "pixl-cli" },
     { name = "pixl-dcmd" },
@@ -2109,6 +2110,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "core", editable = "pixl_core" },
+    { name = "cryptography", specifier = ">=46.0.7" },
     { name = "hasher", editable = "hasher" },
     { name = "pixl-cli", editable = "cli" },
     { name = "pixl-dcmd", editable = "pixl_dcmd" },

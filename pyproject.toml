@@ -13,6 +13,7 @@ dependencies = [
     "pixl_export",
     "pixl_imaging",
     "setuptools<85",
+    "cryptography>=46.0.7",
 ]
 
 
