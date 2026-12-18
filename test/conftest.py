@@ -20,6 +20,7 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
+from azure.identity import DefaultAzureCredential
 from core.db.models import Base
 from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import sessionmaker
@@ -38,7 +39,6 @@ os.environ["OTEL_SERVICE_NAME"] = "pixl-cli"
 import pytest
 import requests
 from azure.core.pipeline.transport import RequestsTransport
-from azure.identity import DefaultAzureCredential
 from azure.keyvault.secrets import SecretClient
 from pytest_pixl.dicom import generate_dicom_dataset
 from pytest_pixl.ftpserver import PixlFTPServer
@@ -240,19 +240,15 @@ def ftps_server(ftps_server: PixlFTPServer) -> PixlFTPServer:
     Stores the test server's CA certificate in the export Lowkey Vault as the optional
     `test--ftp--ca-certificate` secret, which the FTPS uploader reads.
     """
-    with pytest.MonkeyPatch.context() as mp:
-        # Use the assumed-identity mock for credentials, as in test/keyvault/set_secrets.py
-        mp.setenv("AZURE_POD_IDENTITY_AUTHORITY_HOST", "http://localhost:8080")
-        # The containers request a token with a (meaningless) client id, see EXPORT_AZ_CLIENT_ID in
-        # test/.env. Do the same so that the mock IMDS endpoint recognises the identity.
-        mp.setenv("AZURE_CLIENT_ID", "ignored")
-        client = SecretClient(
-            vault_url="https://export-kv.localhost:8443",
-            credential=DefaultAzureCredential(),
-            transport=RequestsTransport(connection_verify=False),
-            verify_challenge_resource=False,
-        )
-        client.set_secret("test--ftp--ca-certificate", ftps_server.ca_cert_path.read_text())
+    # Lowkey Vault does not validate tokens, so a static credential is enough
+    os.environ["AZURE_POD_IDENTITY_AUTHORITY_HOST"] = "http://localhost:8080"
+    client = SecretClient(
+        vault_url="https://export-kv.localhost:8443",
+        credential=DefaultAzureCredential(),
+        transport=RequestsTransport(connection_verify=False),
+        verify_challenge_resource=False,
+    )
+    client.set_secret("test--ftp--ca-certificate", ftps_server.ca_cert_path.read_text())
     return ftps_server
 
 
