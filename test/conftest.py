@@ -16,11 +16,12 @@
 # ruff: noqa: C408 dict() makes test data easier to read and write
 import os
 import shutil
+import time
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
-from azure.identity import DefaultAzureCredential
+from azure.core.credentials import AccessToken
 from core.db.models import Base
 from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import sessionmaker
@@ -232,6 +233,13 @@ def ftp_host_address() -> Any:
     return FtpHostAddress.DOCKERHOST
 
 
+class _FakeCredential:
+    """Static token credential for the Lowkey Vault test double."""
+
+    def get_token(self, *scopes: str, **kwargs: Any) -> AccessToken:  # noqa: ARG002
+        return AccessToken("fake-token", int(time.time()) + 3600)
+
+
 @pytest.fixture(scope="session")
 def ftps_server(ftps_server: PixlFTPServer) -> PixlFTPServer:
     """
@@ -240,11 +248,13 @@ def ftps_server(ftps_server: PixlFTPServer) -> PixlFTPServer:
     Stores the test server's CA certificate in the export Lowkey Vault as the optional
     `test--ftp--ca-certificate` secret, which the FTPS uploader reads.
     """
-    # Lowkey Vault does not validate tokens, so a static credential is enough
-    os.environ["AZURE_POD_IDENTITY_AUTHORITY_HOST"] = "http://localhost:8080"
+    # Lowkey Vault does not validate tokens, so a static credential is enough.
+    # DefaultAzureCredential can't be used from the host:
+    # MSAL ignores AZURE_POD_IDENTITY_AUTHORITY_HOST, so it would query
+    # the real IMDS (where one exists, e.g. GitHub runners) instead of the assumed-identity mock.
     client = SecretClient(
         vault_url="https://export-kv.localhost:8443",
-        credential=DefaultAzureCredential(),
+        credential=_FakeCredential(),
         transport=RequestsTransport(connection_verify=False),
         verify_challenge_resource=False,
     )
