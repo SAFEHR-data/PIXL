@@ -28,7 +28,8 @@ allowed_manufacturers:
     exclude_series_numbers: []
   - regex: "^philips"
     exclude_series_numbers: []
-
+  - regex: "^ge"
+    exclude_series_numbers: []
 min_instances_per_series: 10
 
 series_filters:
