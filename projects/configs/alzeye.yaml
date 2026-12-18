@@ -30,6 +30,10 @@ allowed_manufacturers:
     exclude_series_numbers: []
   - regex: "^ge"
     exclude_series_numbers: []
+  - regex: "^fonar"
+    exclude_series_numbers: []
+
+
 min_instances_per_series: 10
 
 series_filters:
