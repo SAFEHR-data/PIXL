@@ -58,6 +58,10 @@ def ftps_server(
     """
     Spins up an FTPS server in a separate process for testing. Configuration is controlled by the
     FTP_* environment variables.
+
+    The server's certificate is issued by a throwaway test CA, whose PEM file is at
+    `ftps_server.ca_cert_path`. Clients must trust that CA to connect, e.g. by passing its
+    contents as `ca_certificate` to the PIXL FTPS uploader.
     """
     tmp_home_dir_root = tmp_path_factory.mktemp("ftps_server")
     ftps_server = PixlFTPServer(

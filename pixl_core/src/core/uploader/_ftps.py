@@ -57,7 +57,7 @@ class ImplicitFtpTls(ftplib.FTP_TLS):
     def sock(self, value: socket | None) -> None:
         """When modifying the socket, ensure that it is ssl wrapped."""
         if value is not None and not isinstance(value, ssl.SSLSocket):
-            value = self.context.wrap_socket(value)
+            value = self.context.wrap_socket(value, server_hostname=self.host)
         self._sock = value
 
 
@@ -79,6 +79,10 @@ class FTPSUploader(Uploader):
         self.user = self.keyvault.fetch_secret(f"{az_prefix}--ftp--username")
         self.password = self.keyvault.fetch_secret(f"{az_prefix}--ftp--password")
         self.port = int(self.keyvault.fetch_secret(f"{az_prefix}--ftp--port"))
+        # Optional PEM certificate(s) of a CA to trust for this server, e.g. a private CA
+        self.ca_certificate = self.keyvault.fetch_optional_secret(
+            f"{az_prefix}--ftp--ca-certificate"
+        )
 
     def _upload_dicom_image(
         self,
@@ -98,7 +102,14 @@ class FTPSUploader(Uploader):
     ) -> None:
         """Send the zip content to the FTPS server."""
         # Create the remote directory if it doesn't exist
-        ftp = _connect_to_ftp(self.host, self.port, self.user, self.password, self.ftp_tls_class)
+        ftp = _connect_to_ftp(
+            self.host,
+            self.port,
+            self.user,
+            self.password,
+            self.ftp_tls_class,
+            ca_certificate=self.ca_certificate,
+        )
         _create_and_set_as_cwd(ftp, remote_directory)
         command = f"STOR {pseudo_anon_image_id}.zip"
         logger.debug("Running {}", command)
@@ -136,7 +147,14 @@ class FTPSUploader(Uploader):
 
         source_root_dir = parquet_export.current_extract_base
         # Create the remote directory if it doesn't exist
-        ftp = _connect_to_ftp(self.host, self.port, self.user, self.password, self.ftp_tls_class)
+        ftp = _connect_to_ftp(
+            self.host,
+            self.port,
+            self.user,
+            self.password,
+            self.ftp_tls_class,
+            ca_certificate=self.ca_certificate,
+        )
         _create_and_set_as_cwd(ftp, parquet_export.project_slug)
         _create_and_set_as_cwd(ftp, parquet_export.extract_time_slug)
         _create_and_set_as_cwd(ftp, "parquet")
@@ -177,16 +195,40 @@ class FTPESUploader(FTPSUploader):
     ftp_tls_class = ftplib.FTP_TLS
 
 
-def _connect_to_ftp(
+def _create_ssl_context(ca_certificate: str | None = None) -> ssl.SSLContext:
+    """
+    Create an SSL context that verifies the server's certificate chain and hostname.
+
+    The system trust store is always used. If `ca_certificate` is given (PEM text of one or more
+    CA certificates, e.g. from the `<project>--ftp--ca-certificate` Key Vault secret), those
+    certificates are trusted as well.
+
+    Note: ftplib.FTP_TLS defaults to an *unverified* context if none is given, so the
+    context must always be passed in explicitly.
+    """
+    try:
+        context = ssl.create_default_context(
+            purpose=ssl.Purpose.SERVER_AUTH, cadata=ca_certificate or None
+        )
+    except ssl.SSLError as e:
+        msg = "The '--ftp--ca-certificate' secret is not a valid PEM CA certificate"
+        raise ValueError(msg) from e
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
+
+
+def _connect_to_ftp(  # noqa: PLR0913 Too many arguments
     ftp_host: str,
     ftp_port: int,
     ftp_user: str,
     ftp_password: str,
     ftp_tls_class: type[ftplib.FTP_TLS],
+    ca_certificate: str | None = None,
 ) -> FTP_TLS:
+    context = _create_ssl_context(ca_certificate)
     # Connect to the server and login
     try:
-        ftp = ftp_tls_class()
+        ftp = ftp_tls_class(context=context)
         ftp.connect(ftp_host, int(ftp_port))
         ftp.login(ftp_user, ftp_password)
         ftp.prot_p()

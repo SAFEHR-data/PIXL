@@ -15,10 +15,19 @@
 
 from pathlib import Path
 
-from core.uploader._ftps import _connect_to_ftp
+import pytest
+from core.uploader._ftps import ImplicitFtpTls, _connect_to_ftp
+
+from pytest_pixl.plugin import FtpHostAddress
 
 TEST_FILE_CONTENT = "test text"
 TEST_FILENAME = "testfile.txt"
+
+
+@pytest.fixture(scope="session")
+def ftp_host_address():
+    """Run FTP on localhost"""
+    return FtpHostAddress.LOCALHOST
 
 
 def test_ftpserver_login(tmp_path, ftps_server):
@@ -28,7 +37,14 @@ def test_ftpserver_login(tmp_path, ftps_server):
     file_path_local.write_text(TEST_FILE_CONTENT, encoding="utf-8")
 
     # Act
-    ftp = _connect_to_ftp()
+    ftp = _connect_to_ftp(
+        "localhost",
+        ftps_server.port,
+        ftps_server.user_name,
+        ftps_server.user_password,
+        ImplicitFtpTls,
+        ca_certificate=ftps_server.ca_cert_path.read_text(),
+    )
     # Upload testfile to the FTPS server
     with file_path_local.open("rb") as f:
         ftp.storbinary("STOR " + TEST_FILENAME, f)

@@ -24,6 +24,11 @@ the following environment variables:
 - `FTP_USER_NAME`: name of user with access to the FTPS server
 - `FTP_USER_PASSWORD`: password for the authorised user
 
+The server's certificate is issued by a throwaway CA generated with
+[`trustme`](https://trustme.readthedocs.io/) (valid for `localhost`, `127.0.0.1` and
+`host.docker.internal`). Its PEM file is at `ftps_server.ca_cert_path`; clients must trust it to
+connect (the PIXL FTPS uploader reads it from the `<project>--ftp--ca-certificate` Key Vault secret).
+
 ## Available testing utilities
 
 - `dicom.write_volume`: write a volume of MRI DICOMs for testing
