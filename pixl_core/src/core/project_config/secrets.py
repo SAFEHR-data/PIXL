@@ -53,6 +53,17 @@ class AzureKeyVault:
         """
         return _fetch_secret(self.name, secret_name)
 
+    def fetch_optional_secret(self, secret_name: str) -> str | None:
+        """
+        Fetch a secret that may not be configured in the Azure Key Vault.
+        :param secret_name: the name of the secret to fetch
+        :return: the requested secret's value, or None if it doesn't exist
+        """
+        try:
+            return self.fetch_secret(secret_name)
+        except ValueError:
+            return None
+
     def create_secret(self, secret_name: str, secret_value: str) -> None:
         """
         Create a secret in the Azure Key Vault instance specified in the environment variables.

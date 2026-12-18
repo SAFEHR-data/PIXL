@@ -11,15 +11,16 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-"""A ligthweight FTPS server supporting implicit SSL for use in PIXL tests."""
+"""A ligthweight FTPS server supporting implicit (or explicit) TLS for use in PIXL tests."""
 
-import importlib.resources
 from pathlib import Path
 
+import trustme
 from decouple import config
 from loguru import logger
 from pyftpdlib.authorizers import DummyAuthorizer
 from pyftpdlib.handlers import TLS_FTPHandler
+from pyftpdlib.ioloop import IOLoop
 from pyftpdlib.servers import FTPServer
 
 # User permission
@@ -54,9 +55,17 @@ class SSLImplicitFTPHandler(TLS_FTPHandler):
         self.respond("550 not supposed to be used with implicit SSL.")
 
 
+# Names the test server certificate is valid for: tests on the host connect via localhost,
+# while containers in the system test connect via host.docker.internal
+SERVER_CERT_HOSTNAMES = ("localhost", "127.0.0.1", "host.docker.internal")
+
+
 class PixlFTPServer:
     """
     Mock FTPS server for PIXL tests. The server is configured to use SSL authentication.
+
+    A throwaway certificate authority is generated for each server instance, and a server
+    certificate is issued from it. Clients must trust the CA (see `ca_cert_path`) to connect.
 
     :param host: The hostname of the FTP server. Configurable with the 'FTP_HOST' environment
         variable, defaults to 'localhost'."
@@ -73,32 +82,62 @@ class PixlFTPServer:
     :param home_dir: The home directory for the FTP server. This is the directory where the
         user will be placed after login.
     :type home_dir: str
+    :param ca_cert_path: PEM file of the CA that issued the server's certificate.
+    :type ca_cert_path: Path
     """
 
-    def __init__(self, home_root: Path, host_address: str) -> None:
+    def __init__(
+        self,
+        home_root: Path,
+        host_address: str,
+        *,
+        implicit_tls: bool = True,
+        port: int | None = None,
+        cert_hostnames: tuple[str, ...] = SERVER_CERT_HOSTNAMES,
+    ) -> None:
         """
         Initialise the FTPS server. Sets the hostname, port, username and password
         from the corresponding environment variables.
         :param home_root: The directory where the user's home directory will be created.
         The home dir is the directory where the user will be placed after login.
+        :param host_address: IP address to bind the server to.
+        :param implicit_tls: use implicit TLS (FTPS) if True, otherwise explicit TLS (FTPES).
+        :param port: port to listen on, overriding `FTP_PORT`. Use 0 for any free port.
+        :param cert_hostnames: hostnames/IPs the server certificate is issued for.
         """
         self.host = host_address
-        self.port = int(config("FTP_PORT", default=20021))
+        self.port = int(config("FTP_PORT", default=20021)) if port is None else port
 
         self.user_name = config("FTP_USER_NAME", default="pixl_user")
         self.user_password = config("FTP_USER_PASSWORD", default="longpassword")
         self.home_dir: Path = home_root / self.user_name
         self.home_dir.mkdir()
 
-        ssl_dir = importlib.resources.files("pytest-pixl") / "src" / "resources" / "ssl"
-        self.certfile = Path(str(ssl_dir.joinpath("localhost.crt")))
-        self.keyfile = Path(str(ssl_dir.joinpath("localhost.key")))
+        self._create_certificates(home_root / "ssl", cert_hostnames)
 
         self.authorizer = DummyAuthorizer()
-        self.handler = SSLImplicitFTPHandler
+        # pyftpdlib caches the SSL context (and stores config) on the handler class,
+        # so use a fresh subclass per server instance to avoid leaking state between servers
+        base_handler = SSLImplicitFTPHandler if implicit_tls else TLS_FTPHandler
+        self.handler: type[TLS_FTPHandler] = type(
+            "PixlTLSFTPHandler", (base_handler,), {"ssl_context": None}
+        )
         self._add_user()
         self._setup_TLS_handler()
         self._create_server()
+
+    def _create_certificates(self, ssl_dir: Path, cert_hostnames: tuple[str, ...]) -> None:
+        """Create a test CA and issue a server certificate from it."""
+        ssl_dir.mkdir(parents=True, exist_ok=True)
+        self.ca = trustme.CA()
+        server_cert = self.ca.issue_cert(*cert_hostnames)
+
+        self.ca_cert_path = ssl_dir / "ca.pem"
+        self.certfile = ssl_dir / "server.crt"
+        self.keyfile = ssl_dir / "server.key"
+        self.ca.cert_pem.write_to_path(str(self.ca_cert_path))
+        self.certfile.write_bytes(b"".join(pem.bytes() for pem in server_cert.cert_chain_pems))
+        server_cert.private_key_pem.write_to_path(str(self.keyfile))
 
     def _add_user(self) -> None:
         """
@@ -111,8 +150,8 @@ class PixlFTPServer:
 
     def _setup_TLS_handler(self) -> None:
         self._check_ssl_files()
-        self.handler.certfile = self.certfile
-        self.handler.keyfile = self.keyfile
+        self.handler.certfile = str(self.certfile)
+        self.handler.keyfile = str(self.keyfile)
         self.handler.authorizer = self.authorizer
 
     def _check_ssl_files(self) -> None:
@@ -129,5 +168,9 @@ class PixlFTPServer:
         """
         address = (self.host, self.port)
         logger.info("Starting FTP server on {}:{}", self.host, self.port)
-        self.server = FTPServer(address, self.handler)
+        # Use a dedicated IOLoop rather than pyftpdlib's global singleton, so that shutting down
+        # one server (close_all closes its IOLoop) doesn't break other servers in the same process
+        self.server = FTPServer(address, self.handler, ioloop=IOLoop())
+        # Record the actual port, in case an ephemeral port (0) was requested
+        self.port = self.server.address[1]
         return self.server

@@ -35,18 +35,19 @@ TEST_DIR = Path(__file__).parents[1]
 class MockFTPSUploader(FTPSUploader):
     """Mock FTPSUploader for testing."""
 
-    def __init__(self) -> None:
+    def __init__(self, ca_certificate: str) -> None:
         """Initialise the mock uploader with hardcoded values for FTPS config."""
         self.host = os.environ["FTP_HOST"]
         self.user = os.environ["FTP_USER_NAME"]
         self.password = os.environ["FTP_PASSWORD"]
         self.port = int(os.environ["FTP_PORT"])
+        self.ca_certificate = ca_certificate
 
 
 @pytest.fixture
-def ftps_uploader() -> MockFTPSUploader:
-    """Return a MockFTPSUploader object."""
-    return MockFTPSUploader()
+def ftps_uploader(ftps_server) -> MockFTPSUploader:
+    """Return a MockFTPSUploader object that trusts the test FTPS server's CA."""
+    return MockFTPSUploader(ca_certificate=ftps_server.ca_cert_path.read_text())
 
 
 @pytest.fixture

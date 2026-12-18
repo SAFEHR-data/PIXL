@@ -37,6 +37,9 @@ os.environ["OTEL_SERVICE_NAME"] = "pixl-cli"
 
 import pytest
 import requests
+from azure.core.pipeline.transport import RequestsTransport
+from azure.identity import DefaultAzureCredential
+from azure.keyvault.secrets import SecretClient
 from pytest_pixl.dicom import generate_dicom_dataset
 from pytest_pixl.ftpserver import PixlFTPServer
 from pytest_pixl.helpers import run_subprocess
@@ -227,6 +230,27 @@ def _setup_pixl_cli_dicomweb(_populate_vna: None) -> Generator:
 def ftp_host_address() -> Any:
     """Run FTP on docker host - docker containers do need to access it"""
     return FtpHostAddress.DOCKERHOST
+
+
+@pytest.fixture(scope="session")
+def ftps_server(ftps_server: PixlFTPServer) -> PixlFTPServer:
+    """
+    Extend the pytest-pixl ftps_server fixture so that the export-api container trusts it.
+
+    Stores the test server's CA certificate in the export Lowkey Vault as the optional
+    `test--ftp--ca-certificate` secret, which the FTPS uploader reads.
+    """
+    with pytest.MonkeyPatch.context() as mp:
+        # Use the assumed-identity mock for credentials, as in test/keyvault/set_secrets.py
+        mp.setenv("AZURE_POD_IDENTITY_AUTHORITY_HOST", "http://localhost:8080")
+        client = SecretClient(
+            vault_url="https://export-kv.localhost:8443",
+            credential=DefaultAzureCredential(),
+            transport=RequestsTransport(connection_verify=False),
+            verify_challenge_resource=False,
+        )
+        client.set_secret("test--ftp--ca-certificate", ftps_server.ca_cert_path.read_text())
+    return ftps_server
 
 
 @pytest.fixture(scope="session")

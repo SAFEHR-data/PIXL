@@ -113,6 +113,24 @@ such as the `FTPSUploader` implement the actual upload functionality. The creden
 uploading are queried from an **Azure Keyvault** instance (implemented in `core.project_config.secrets`), for which
 the setup instructions are in the [top-level README](../README.md#project-secrets)
 
+### TLS certificate verification
+
+Both FTPS (implicit TLS) and FTPES (explicit TLS) connections verify the server's certificate
+chain and hostname (TLS 1.2 or newer), so uploads fail rather than send data to a server that
+can't prove it is the configured host. The certificate must chain to a CA in the
+system trust store (the `ca-certificates` package in the PIXL Docker images).
+
+To also trust a private CA (e.g. one used by the destination's FTPS server, or the throwaway CA
+used by the test FTPS server), add an optional `<project-slug>--ftp--ca-certificate` secret
+(or `<keyvault-alias>--ftp--ca-certificate`) to the Azure Key Vault, holding the PEM text of
+one or more CA certificates. For example:
+
+```shell
+az keyvault secret set --vault-name <vault-name> --name <project-slug>--ftp--ca-certificate --file ca.pem
+```
+
+If the secret isn't set, only the system trust store is used.
+
 When an extract is ready to be published to the DSH, the PIXL pipeline will upload the **Public**
 and **Radiology** [_parquet_ files](../docs/file_types/parquet_files.md) to the `<project-slug>` directory
 where the DICOM datasets are stored (see the directory structure below). The uploading is controlled

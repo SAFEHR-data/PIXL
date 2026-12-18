@@ -25,7 +25,8 @@ from pytest_pixl.plugin import FtpHostAddress
 def test_ftpserver_connection(pytester):
     """Test whether we can connect to the FTP server fixture"""
     pytester.copy_example("test_ftpserver_login.py")
-    pytester.runpytest("-k", "test_ftpserver_login")
+    result = pytester.runpytest("-k", "test_ftpserver_login")
+    result.assert_outcomes(passed=1)
 
 
 def test_create_default_json_file():

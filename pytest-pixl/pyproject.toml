@@ -15,6 +15,7 @@ dependencies = [
     "python-decouple==3.8",
     "pytest-loguru==0.4.0",
     "requests==2.33.0",
+    "trustme==1.2.1",
 ]
 
 [project.optional-dependencies]
