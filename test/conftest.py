@@ -243,6 +243,9 @@ def ftps_server(ftps_server: PixlFTPServer) -> PixlFTPServer:
     with pytest.MonkeyPatch.context() as mp:
         # Use the assumed-identity mock for credentials, as in test/keyvault/set_secrets.py
         mp.setenv("AZURE_POD_IDENTITY_AUTHORITY_HOST", "http://localhost:8080")
+        # The containers request a token with a (meaningless) client id, see EXPORT_AZ_CLIENT_ID in
+        # test/.env. Do the same so that the mock IMDS endpoint recognises the identity.
+        mp.setenv("AZURE_CLIENT_ID", "ignored")
         client = SecretClient(
             vault_url="https://export-kv.localhost:8443",
             credential=DefaultAzureCredential(),
