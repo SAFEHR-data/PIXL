@@ -1,4 +1,4 @@
-#  Copyright (c) 2025 University College London Hospitals NHS Foundation Trust
+#  Copyright (c) 2027 University College London Hospitals NHS Foundation Trust
 #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
 #  limitations under the License.
 
 project:
-    name: "uclh-nasogastric-tube-project-for-education-2b"
+    name: "uclh-nasogastric-tube-project-for-education-2027-3a"
     azure_kv_alias: null
     modalities: ["DX", "CR"]
 
@@ -25,7 +25,10 @@ tag_operation_files:
 
 allowed_manufacturers:
   - regex: ".*"
-    exclude_series_numbers: []
+    exclude_series_numbers: [1000]
+
+series_filters:
+  - "exam protocol"
 
 min_instances_per_series: 1
 
